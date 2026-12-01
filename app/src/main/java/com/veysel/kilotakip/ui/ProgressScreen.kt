@@ -118,7 +118,7 @@ fun ProgressScreen(snap: Snapshot, today: LocalDate, onBack: () -> Unit) {
             while (!d.isBefore(snap.startDate) && n < 30) {
                 val s = snap.summary(d)
                 val st = snap.status[d.toString()]
-                val deficit = if (st?.complete == true && st.deficitKcal != null) st.deficitKcal else s.deficitKcal
+                val deficit: Int = st?.takeIf { it.complete }?.deficitKcal ?: s.deficitKcal
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Row(Modifier.fillMaxWidth()) {
                         Text(

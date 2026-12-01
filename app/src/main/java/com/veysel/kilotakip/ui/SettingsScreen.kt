@@ -40,7 +40,8 @@ fun SettingsScreen(repo: Repo, snap: Snapshot, today: LocalDate, onBack: () -> U
     val snackbar = rememberSnackbar()
     val state = remember(snap) { ProfileFormState(snap.profile, snap.goalOn(today), snap.trendWeight(today)) }
     var formError by remember { mutableStateOf<String?>(null) }
-    val hide by Prefs.hideWidgetWeightFlow(ctx).collectAsState(initial = false)
+    val hideFlow = remember { Prefs.hideWidgetWeightFlow(ctx) }
+    val hide by hideFlow.collectAsState(initial = false)
     var pending by remember { mutableStateOf<Backup.Data?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->

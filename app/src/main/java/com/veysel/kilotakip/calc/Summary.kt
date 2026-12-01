@@ -106,10 +106,16 @@ class Snapshot(
         val intake = foods.sumOf { it.kcal }
 
         val act = activity[date.toString()]
-        val (steps, source) = when {
-            act?.manualSteps != null -> act.manualSteps to StepSource.MANUAL
-            act?.autoSteps != null -> act.autoSteps to StepSource.AUTO
-            else -> p.refSteps.toLong() to StepSource.ASSUMED
+        val manual: Long? = act?.manualSteps
+        val auto: Long? = act?.autoSteps
+        val steps: Long
+        val source: StepSource
+        if (manual != null) {
+            steps = manual; source = StepSource.MANUAL
+        } else if (auto != null) {
+            steps = auto; source = StepSource.AUTO
+        } else {
+            steps = p.refSteps.toLong(); source = StepSource.ASSUMED
         }
 
         val usualDay = Calc.bmr(weight, p.heightCm, ageOn(date), p.male) * p.activityFactor
