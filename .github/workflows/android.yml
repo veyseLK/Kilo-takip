@@ -28,8 +28,9 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::KEYSTORE_PASSWORD secret'i tanimli degil. Repo > Settings > Secrets and variables > Actions > New repository secret."
-            exit 1
+            echo "::warning::KEYSTORE_PASSWORD secret'i tanimli degil; APK imzalanmadi ve yayinlanmadi. Repo > Settings > Secrets and variables > Actions > New repository secret."
+            echo "NO_SIGN=1" >> "$GITHUB_ENV"
+            exit 0
           fi
           if [ ! -f app/kilotakip.keystore ]; then
             keytool -genkeypair -keystore app/kilotakip.keystore -storetype PKCS12 \
@@ -51,11 +52,13 @@ jobs:
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: İmzayı kontrol et
+        if: env.NO_SIGN != '1'
         run: |
           AS=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner
           $AS verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -m1 "Signer #1 certificate DN"
 
       - name: APK adını düzenle
+        if: env.NO_SIGN != '1'
         id: apk
         run: |
           VER="0.1.${GITHUB_RUN_NUMBER}"
@@ -63,12 +66,14 @@ jobs:
           echo "ver=${VER}" >> "$GITHUB_OUTPUT"
 
       - name: Artifact olarak sakla
+        if: env.NO_SIGN != '1'
         uses: actions/upload-artifact@v4
         with:
           name: KiloTakip-${{ steps.apk.outputs.ver }}
           path: KiloTakip-*.apk
 
       - name: Sürüm (Release) olarak yayınla
+        if: env.NO_SIGN != '1'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.apk.outputs.ver }}
