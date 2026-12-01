@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Kilo Takip</string>
+    <string name="widget_desc">Günlük kalori, protein, lif, adım ve kilo hedefi</string>
+</resources>

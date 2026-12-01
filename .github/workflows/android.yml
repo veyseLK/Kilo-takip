@@ -1,0 +1,77 @@
+name: Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: İmza anahtarı (yalnızca ilk çalıştırmada üretilir)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::KEYSTORE_PASSWORD secret'i tanimli degil. Repo > Settings > Secrets and variables > Actions > New repository secret."
+            exit 1
+          fi
+          if [ ! -f app/kilotakip.keystore ]; then
+            keytool -genkeypair -keystore app/kilotakip.keystore -storetype PKCS12 \
+              -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -alias kilotakip \
+              -keyalg RSA -keysize 2048 -validity 15000 -dname "CN=Kilo Takip"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/kilotakip.keystore
+            git commit -m "Imza anahtari (sifreli; sifre GitHub secret'inda) [skip ci]"
+            git push
+          fi
+
+      - name: Birim testleri (hesaplamalar)
+        run: gradle :app:testReleaseUnitTest --no-daemon --stacktrace
+
+      - name: APK derle
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: İmzayı kontrol et
+        run: |
+          AS=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner
+          $AS verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -m1 "Signer #1 certificate DN"
+
+      - name: APK adını düzenle
+        id: apk
+        run: |
+          VER="0.1.${GITHUB_RUN_NUMBER}"
+          cp app/build/outputs/apk/release/app-release.apk "KiloTakip-${VER}.apk"
+          echo "ver=${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Artifact olarak sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: KiloTakip-${{ steps.apk.outputs.ver }}
+          path: KiloTakip-*.apk
+
+      - name: Sürüm (Release) olarak yayınla
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.apk.outputs.ver }}
+          name: Kilo Takip ${{ steps.apk.outputs.ver }}
+          body: "Telefona kurmak için aşağıdaki .apk dosyasını indir. Eski sürümün üstüne kurulur, veriler korunur."
+          files: KiloTakip-*.apk
